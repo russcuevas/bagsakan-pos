@@ -131,6 +131,45 @@ class AdminSpoilageController extends Controller
         }
     }
 
+    public function update(Request $request, Spoilage $spoilage)
+    {
+        if ($spoilage->status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pending spoilage reports awaiting approval can be edited.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'quantity' => 'required|numeric|min:0.01',
+            'spoilage_date' => 'required|date',
+            'reason' => 'required|string|max:255',
+            'warehouse_id' => 'required|exists:warehouses,id',
+        ]);
+
+        $unitCost = (float) $spoilage->unit_cost;
+        $totalCost = (float) $validated['quantity'] * $unitCost;
+
+        $spoilage->update([
+            'quantity' => $validated['quantity'],
+            'spoilage_date' => $validated['spoilage_date'],
+            'reason' => $validated['reason'],
+            'warehouse_id' => $validated['warehouse_id'],
+            'total_cost' => $totalCost,
+        ]);
+
+        AuditLog::log('spoilage_updated', Spoilage::class, $spoilage->id, null, $validated, 'Spoilage entry modified by admin');
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Spoilage {$spoilage->spoilage_number} updated successfully!",
+            ]);
+        }
+
+        return redirect()->route('admin.spoilage.index')->with('success', 'Spoilage entry updated!');
+    }
+
     public function reject(Request $request, Spoilage $spoilage)
     {
         $validated = $request->validate([

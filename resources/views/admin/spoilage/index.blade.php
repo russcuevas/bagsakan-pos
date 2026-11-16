@@ -81,10 +81,15 @@
                             <td style="text-align: right;">
                                 @if($s->status === 'pending')
                                     <div style="display: inline-flex; gap: 6px;">
+                                        <button type="button" class="btn btn-sm btn-warning" 
+                                            onclick="openEditSpoilageModal({{ $s->id }}, {{ $s->quantity }}, '{{ addslashes($s->reason) }}', {{ $s->warehouse_id }}, '{{ $s->spoilage_date->format('Y-m-d') }}', '{{ $s->spoilage_number }}')" 
+                                            title="Edit Spoilage Request Before Approval">
+                                            <i class="bi bi-pencil me-1"></i> Edit
+                                        </button>
                                         <form action="{{ route('admin.spoilage.approve', $s->id) }}" method="POST" class="ajax-form">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-success" title="Approve and Deduct Stock">
-                                                <i class="bi bi-check-lg"></i>
+                                                <i class="bi bi-check-lg me-1"></i> Approve
                                             </button>
                                         </form>
                                         <button type="button" class="btn btn-sm btn-danger" onclick="openRejectModal({{ $s->id }})" title="Reject">
@@ -205,6 +210,50 @@
         </form>
     </div>
 </div>
+
+<!-- Edit Spoilage Modal (For Approval) -->
+<div id="editSpoilageModal" class="modal-overlay">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 class="modal-title"><i class="bi bi-pencil text-warning me-2"></i> Edit Spoilage Entry: <span id="editSpoilRefText"></span></h3>
+            <button type="button" class="modal-close-btn" data-close-modal="editSpoilageModal"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <form id="editSpoilageForm" method="POST" class="ajax-form">
+            @csrf
+            @method('PUT')
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="edit_spoil_wh">Warehouse <span class="text-danger">*</span></label>
+                    <select id="edit_spoil_wh" name="warehouse_id" class="form-select" required>
+                        @foreach($warehouses as $w)
+                            <option value="{{ $w->id }}">{{ $w->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div class="form-group">
+                        <label class="form-label" for="edit_spoil_qty">Quantity Lost <span class="text-danger">*</span></label>
+                        <input type="number" step="any" min="0.01" id="edit_spoil_qty" name="quantity" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="edit_spoil_date">Inspection Date <span class="text-danger">*</span></label>
+                        <input type="date" id="edit_spoil_date" name="spoilage_date" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="edit_spoil_reason">Reason for Spoilage / Loss <span class="text-danger">*</span></label>
+                    <input type="text" id="edit_spoil_reason" name="reason" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="editSpoilageModal">Cancel</button>
+                <button type="submit" class="btn btn-warning"><i class="bi bi-check2-circle me-1"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -225,6 +274,16 @@
                 batchSelect.appendChild(opt);
             });
         }
+    }
+
+    function openEditSpoilageModal(id, qty, reason, whId, date, refNum) {
+        document.getElementById('editSpoilageForm').action = `/admin/spoilage/${id}`;
+        document.getElementById('editSpoilRefText').innerText = refNum;
+        document.getElementById('edit_spoil_wh').value = whId;
+        document.getElementById('edit_spoil_qty').value = qty;
+        document.getElementById('edit_spoil_date').value = date;
+        document.getElementById('edit_spoil_reason').value = reason;
+        openModal('editSpoilageModal');
     }
 
     function openRejectModal(id) {

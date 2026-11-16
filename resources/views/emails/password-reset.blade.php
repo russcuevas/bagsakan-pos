@@ -133,7 +133,7 @@
         <table class="main-table" cellpadding="0" cellspacing="0" role="presentation">
             <tr>
                 <td class="header">
-                    <div class="header-title">Worthy Acosta Trading</div>
+                    <div class="header-title">MW PRIME VENTURES INC.</div>
                     <div class="header-subtitle">Bagsakan POS & Inventory Management</div>
                 </td>
             </tr>

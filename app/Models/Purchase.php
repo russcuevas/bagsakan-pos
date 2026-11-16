@@ -11,6 +11,7 @@ class Purchase extends Model
     protected $fillable = [
         'purchase_number',
         'purchase_request_id',
+        'quotation_id',
         'supplier_id',
         'warehouse_id',
         'invoice_dr_number',
@@ -123,6 +124,16 @@ class Purchase extends Model
     public function purchaseRequest(): BelongsTo
     {
         return $this->belongsTo(PurchaseRequest::class);
+    }
+
+    public function quotation(): BelongsTo
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
     }
 
     public function supplier(): BelongsTo

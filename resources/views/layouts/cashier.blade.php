@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>POS Checkout Terminal | Worthy Acosta</title>
+    <title>POS Checkout Terminal | MW PRIME VENTURES INC.</title>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,8 +41,8 @@
                 <i class="bi bi-person-badge text-info me-1"></i> Cashier: <strong>{{ auth()->user()->name }}</strong> <i class="bi bi-pencil-fill ms-1" style="font-size: 0.65rem; opacity: 0.7;"></i>
             </div>
 
-            <a href="{{ route('cashier.quotations.index') }}" class="btn btn-sm btn-outline pos-header-btn" style="color: #2563eb; border-color: #93c5fd; background: #eff6ff;" title="Open Quotations">
-                <i class="bi bi-file-earmark-text"></i> <span class="d-none d-sm-inline">Quotations</span>
+            <a href="{{ route('deliveries.index') }}" class="btn btn-sm btn-outline pos-header-btn" style="color: #059669; border-color: #a7f3d0; background: #ecfdf5;" title="Deliveries & Customer Payment">
+                <i class="bi bi-truck"></i> <span class="d-none d-sm-inline">Deliveries / Payment</span>
             </a>
 
             <a href="{{ route('cashier.sales.index') }}" class="btn btn-sm btn-secondary pos-header-btn">

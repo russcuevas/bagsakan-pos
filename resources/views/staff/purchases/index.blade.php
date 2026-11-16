@@ -108,6 +108,10 @@
                                             </button>
                                         @endif
 
+                                        <a href="{{ route('staff.purchases.print', $p->id) }}" target="_blank"
+                                            class="btn btn-sm btn-outline-primary" title="Print / Save to PDF">
+                                            <i class="bi bi-printer"></i> PDF
+                                        </a>
                                         <button type="button" class="btn btn-sm btn-secondary"
                                             onclick="viewStaffPurchase({{ $p->id }})" title="View Purchase Order">
                                             <i class="bi bi-eye"></i> View
@@ -245,8 +249,9 @@
                     <div class="spinner-border text-primary"></div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-primary" data-close-modal="viewStaffPoModal">Close</button>
+            <div class="modal-footer" id="viewStaffPoFooter">
+                <a id="viewStaffPoPrintBtn" href="#" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i> Print / Save to PDF</a>
+                <button type="button" class="btn btn-secondary" data-close-modal="viewStaffPoModal">Close</button>
             </div>
         </div>
     </div>
@@ -432,6 +437,8 @@
                 .then(res => {
                     const p = res.data;
                     document.getElementById('viewStaffPoTitle').innerText = `PO #${p.purchase_number}`;
+                    const pBtn = document.getElementById('viewStaffPoPrintBtn');
+                    if (pBtn) pBtn.href = `/staff/purchases/${p.id}/print`;
                     document.getElementById('viewStaffPoBody').innerHTML = `
                     <div style="background: var(--body-bg); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 16px;">
                         <div>Supplier: <strong>${p.is_multi_supplier ? '<span class="badge badge-navy"><i class="bi bi-people-fill me-1"></i> Multi-Supplier PO</span>' : (p.supplier ? p.supplier.name : 'N/A')}</strong></div>
@@ -504,26 +511,30 @@
                                 <div style="font-size: 0.74rem; color: var(--text-muted);">${l.product ? l.product.sku : ''}</div>
                                 <input type="hidden" name="items[${i}][line_id]" value="${l.id}">
                             </td>
-                            <td style="padding: 10px 8px;">
-                                <span class="badge badge-navy" style="font-size: 0.76rem;">
-                                    <i class="bi bi-truck me-1"></i>${l.supplier ? l.supplier.name : (p.supplier ? p.supplier.name : 'N/A')}
-                                </span>
-                            </td>
                             <td style="padding: 10px 8px;"><span class="badge badge-navy">${l.unit_name}</span></td>
                             <td style="padding: 10px 8px; text-align: center; font-weight: 700;">${ordered.toFixed(2)}</td>
                             <td style="padding: 10px 8px; text-align: center; color: var(--color-deep-navy); font-weight: 600;">${prevReceived.toFixed(2)}</td>
-                            <td style="padding: 10px 8px; text-align: center; font-weight: 700; color: ${deficit > 0 ? '#b45309' : '#16a34a'};">
-                                ${deficit.toFixed(2)}
-                            </td>
-                            <td style="padding: 10px 8px; width: 140px;">
+                            <td style="padding: 10px 8px; width: 110px;">
                                 <input type="number" step="0.01" min="0" max="${deficit > 0 ? deficit : ordered}" 
                                     name="items[${i}][quantity_received]" id="receive_qty_${i}" 
-                                    class="form-control form-control-sm text-center fw-bold" 
+                                    class="form-control form-control-sm text-center fw-bold text-success" 
                                     value="${deficit.toFixed(2)}" 
-                                    oninput="checkReceiveDeficits(${p.lines.length})" required>
-                                <div id="deficit_hint_${i}" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; text-align: center;">
-                                    Remaining: 0.00
+                                    oninput="checkReceiveDeficits(${p.lines.length})" title="Good quantity" required>
+                                <div id="deficit_hint_${i}" style="font-size: 0.70rem; color: var(--text-muted); margin-top: 2px; text-align: center;">
+                                    Rem: 0.00
                                 </div>
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_damaged]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Damaged">
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_rejected]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Rejected">
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_missing]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Missing">
+                            </td>
+                            <td style="padding: 10px 8px; width: 140px;">
+                                <input type="text" name="items[${i}][damage_notes]" class="form-control form-control-sm" placeholder="Notes (if any)">
                             </td>
                         </tr>
                     `;
@@ -545,34 +556,44 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; margin-bottom: 16px; align-items: flex-end;">
                         <div class="form-group">
                             <label class="form-label">Delivery Receipt (DR) / Supplier Invoice # <span class="text-danger">*</span></label>
                             <input type="text" name="invoice_dr_number" class="form-control" placeholder="e.g. DR-10558 or SI-8891" required>
-                            <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">Enter the DR number for this shipment / batch.</div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Delivery Receipt Date <span class="text-danger">*</span></label>
                             <input type="date" name="receipt_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                         </div>
+                        <div class="form-group">
+                            <label class="form-check" style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 8px 12px; border-radius: 6px; margin-bottom: 0;">
+                                <input type="checkbox" name="is_invoice_paid" value="1" style="width: 18px; height: 18px; accent-color: #16a34a;">
+                                <div>
+                                    <strong style="color: #15803d; font-size: 0.82rem;"><i class="bi bi-check2-circle me-1"></i> Invoice Paid (Nabayaran)?</strong>
+                                    <div style="font-size: 0.70rem; color: #64748b;">Uncheck if terms/credit (adds to AP)</div>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0;">Items to Receive for this Delivery:</h4>
-                        <span style="font-size: 0.76rem; color: var(--text-muted);">Deficit will auto-update based on quantity entered.</span>
+                        <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0;">Items to Receive & Discrepancies:</h4>
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Deficit will auto-update based on good quantity entered.</span>
                     </div>
 
                     <div class="table-responsive" style="border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 16px;">
-                        <table class="table mb-0" style="font-size: 0.84rem; width: 100%;">
+                        <table class="table mb-0" style="font-size: 0.82rem; width: 100%;">
                             <thead style="background: var(--color-mist-blue);">
                                 <tr>
                                     <th>Product SKU</th>
-                                    <th>Supplier</th>
                                     <th>Unit</th>
                                     <th style="text-align: center;">Ordered</th>
                                     <th style="text-align: center;">Prev Received</th>
-                                    <th style="text-align: center;">Deficit to Date</th>
-                                    <th style="text-align: center;">Receive Now</th>
+                                    <th style="text-align: center;">Good / Receive Now <span class="text-success">*</span></th>
+                                    <th style="text-align: center; color: #b45309;">Damaged</th>
+                                    <th style="text-align: center; color: #dc2626;">Rejected</th>
+                                    <th style="text-align: center; color: #64748b;">Missing</th>
+                                    <th style="text-align: center;">Notes / Remarks</th>
                                 </tr>
                             </thead>
                             <tbody>

@@ -977,6 +977,22 @@
                             </span>`;
                         }
 
+                        let actionHtml = '';
+                        if (q.status !== 'converted') {
+                            actionHtml = `
+                            <div style="display:inline-flex; gap:4px; align-items:center;">
+                                <button type="button" class="btn btn-xs btn-outline-primary" style="padding: 2px 6px; font-size: 0.72rem;" onclick="generatePRFromQuotationItem(${q.id}, ${item.id}, '${(item.description || '').replace(/'/g, "\\'")}')" title="Generate Purchase Request (PR) for this item">
+                                    <i class="bi bi-cart-plus me-1"></i> PR
+                                </button>
+                                <button type="button" class="btn btn-xs btn-outline-danger" style="padding: 2px 6px; font-size: 0.72rem;" onclick="deleteQuotationItem(${q.id}, ${item.id}, '${(item.description || '').replace(/'/g, "\\'")}')" title="Delete item if unavailable in inventory">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                            `;
+                        } else {
+                            actionHtml = '<span class="text-muted" style="font-size:0.75rem;">Converted</span>';
+                        }
+
                         return `
                         <tr>
                             <td style="padding: 8px 10px;"><strong>${item.sku}</strong></td>
@@ -988,13 +1004,16 @@
                             <td style="padding: 8px 10px; text-align: center;">${stockBadge}</td>
                             <td style="padding: 8px 10px; text-align: right;">₱${parseFloat(item.unit_price).toFixed(2)}</td>
                             <td style="padding: 8px 10px; text-align: right; font-weight: 700;">₱${parseFloat(item.total).toFixed(2)}</td>
+                            <td style="padding: 8px 10px; text-align: center;">${actionHtml}</td>
                         </tr>
                         `;
                     }).join('');
 
                     let customerName = 'Walk-in Customer';
-                    if (q.customer_display_name && q.customer_display_name !== 'undefined' && q.customer_display_name.trim() !== '') {
-                        customerName = q.customer_display_name;
+                    if (q.customer_display_name && q.customer_display_name !== 'undefined' && q.customer_display_name !== 'null' && q.customer_display_name.trim() !== '') {
+                        customerName = q.customer_display_name.trim();
+                    } else if (q.customer_name && q.customer_name !== 'undefined' && q.customer_name !== 'null' && q.customer_name.trim() !== '') {
+                        customerName = q.customer_name.trim();
                     } else if (q.customer) {
                         const biz = (q.customer.business_name || '').trim();
                         const name = (q.customer.name || '').trim();
@@ -1003,12 +1022,19 @@
                         } else {
                             customerName = biz || name || 'Walk-in Customer';
                         }
-                    } else if (q.customer_name && q.customer_name !== 'undefined' && q.customer_name.trim() !== '') {
-                        customerName = q.customer_name;
+                    }
+                    if (!customerName || customerName === 'undefined' || customerName === 'null') {
+                        customerName = 'Walk-in Customer';
                     }
 
                     const formatModalDate = function(val) {
                         if (!val || val === 'undefined' || val === 'null') return 'N/A';
+                        try {
+                            const d = new Date(val);
+                            if (!isNaN(d.getTime())) {
+                                return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+                            }
+                        } catch (e) {}
                         if (typeof val === 'string') {
                             const cleaned = val.replace('Z', '').split('T')[0];
                             const parts = cleaned.split('-');
@@ -1022,8 +1048,7 @@
                                 }
                             }
                         }
-                        const d = new Date(val);
-                        return !isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : val;
+                        return val;
                     };
 
                     const formattedOrderDate = (q.formatted_quotation_date && q.formatted_quotation_date !== 'N/A' && !q.formatted_quotation_date.includes('T'))
@@ -1051,9 +1076,16 @@
                         </div>
 
                         ${hasDeficit ? `
-                        <div style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 14px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 14px;">
-                            <i class="bi bi-exclamation-octagon-fill me-1"></i>
-                            <strong>Stock Notice:</strong> One or more items in this order exceed current warehouse stock. Confirming/converting will record negative stock balance (e.g. -1 pcs) to flag immediate replenishment.
+                        <div style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 14px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                            <div>
+                                <i class="bi bi-exclamation-octagon-fill me-1"></i>
+                                <strong>Stock Notice:</strong> One or more items in this order exceed current warehouse stock.
+                            </div>
+                            ${q.status !== 'converted' ? `
+                            <button type="button" class="btn btn-sm btn-danger" onclick="generatePRForDeficitItems(${q.id})" style="font-size:0.78rem; padding: 4px 10px;">
+                                <i class="bi bi-clipboard-plus me-1"></i> Generate PR for Out-of-Stock Items
+                            </button>
+                            ` : ''}
                         </div>
                         ` : ''}
 
@@ -1067,6 +1099,7 @@
                                         <th style="padding: 8px 10px; text-align: center;">Projected Stock</th>
                                         <th style="padding: 8px 10px; text-align: right;">Unit Price</th>
                                         <th style="padding: 8px 10px; text-align: right;">Total</th>
+                                        <th style="padding: 8px 10px; text-align: center;">Item Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>${rowsHtml}</tbody>
@@ -1101,6 +1134,84 @@
                 } catch (e) {
                     document.getElementById('viewQuoteBody').innerHTML =
                         '<div class="alert alert-danger">Failed to load quotation details.</div>';
+                }
+            }
+
+            async function deleteQuotationItem(qtnId, itemId, desc) {
+                if (!confirm(`Are you sure you want to delete "${desc}" from this quotation?`)) return;
+                try {
+                    const res = await fetch(`/quotations/${qtnId}/items/${itemId}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json'
+                        }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        alert(data.message);
+                        viewQuotationDetails(qtnId);
+                    } else {
+                        alert(data.message || 'Failed to delete item.');
+                    }
+                } catch (e) {
+                    alert('An error occurred while deleting the item.');
+                }
+            }
+
+            async function generatePRFromQuotationItem(qtnId, itemId, desc) {
+                if (!confirm(`Generate Purchase Request (PR) for "${desc}"? This will be submitted to Admin for approval.`)) return;
+                try {
+                    const res = await fetch(`/quotations/${qtnId}/items/${itemId}/generate-pr`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ item_id: itemId })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        alert(data.message);
+                        if (confirm('Would you like to open the Purchase Requests page to review/assign suppliers?')) {
+                            window.location.href = '{{ route("staff.purchase-requests.index") }}';
+                        } else {
+                            viewQuotationDetails(qtnId);
+                        }
+                    } else {
+                        alert(data.message || 'Failed to generate PR.');
+                    }
+                } catch (e) {
+                    alert('An error occurred while generating Purchase Request.');
+                }
+            }
+
+            async function generatePRForDeficitItems(qtnId) {
+                if (!confirm('Generate Purchase Request (PR) for all out-of-stock items in this quotation?')) return;
+                try {
+                    const res = await fetch(`/quotations/${qtnId}/generate-pr`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ all_items: false })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        alert(data.message);
+                        if (confirm('Would you like to open the Purchase Requests page to review/assign suppliers?')) {
+                            window.location.href = '{{ route("staff.purchase-requests.index") }}';
+                        } else {
+                            viewQuotationDetails(qtnId);
+                        }
+                    } else {
+                        alert(data.message || 'Failed to generate PR.');
+                    }
+                } catch (e) {
+                    alert('An error occurred while generating Purchase Request.');
                 }
             }
 

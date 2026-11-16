@@ -156,10 +156,10 @@
                                         <i class="bi bi-eye"></i>
                                     </button>
 
-                                    <!-- Edit PR Button (Pencil Icon) -->
+                                    <!-- Edit PR Button (For Approval & Modification) -->
                                     @if($pr->status !== 'converted_to_po')
                                         <button type="button" class="btn btn-sm btn-warning" onclick="openEditPRModal({{ $pr->id }})" title="Edit Purchase Request">
-                                            <i class="bi bi-pencil"></i>
+                                            <i class="bi bi-pencil me-1"></i> Edit
                                         </button>
                                     @endif
 
@@ -355,6 +355,9 @@
                     </button>
                 </div>
                 <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-warning" onclick="closeModal('reviewPRModal'); openEditPRModal(document.getElementById('reviewPRId').value);">
+                        <i class="bi bi-pencil me-1"></i> Edit Full PR
+                    </button>
                     <button type="button" class="btn btn-outline" data-close-modal="reviewPRModal">Cancel</button>
                     <button type="button" class="btn btn-success" onclick="triggerPRAction('approve')">
                         <i class="bi bi-check-circle me-1"></i> Approve PR
@@ -502,7 +505,7 @@ function addPRRow() {
             <input type="hidden" name="items[${idx}][conversion_factor]" id="pr_conv_${idx}" value="1">
         </td>
         <td style="padding: 8px 10px;">
-            <select name="items[${idx}][supplier_id]" id="pr_supplier_${idx}" class="form-select form-select-sm" required>
+            <select name="items[${idx}][supplier_id]" id="pr_supplier_${idx}" class="form-select form-select-sm" onchange="onPRSupplierChange(${idx}, this)" required>
                 <option value="">-- Select Supplier --</option>
                 ${suppliersData.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
             </select>
@@ -552,11 +555,55 @@ function onPRProductChange(idx, select) {
         });
     }
 
+    const suppSelect = document.getElementById(`pr_supplier_${idx}`);
+    suppSelect.innerHTML = `<option value="">-- Select Supplier --</option>`;
+    const linkedSuppIds = [];
     if (prod.suppliers && prod.suppliers.length > 0) {
-        document.getElementById(`pr_supplier_${idx}`).value = prod.suppliers[0].id;
+        let optgroupLinked = document.createElement('optgroup');
+        optgroupLinked.label = '⭐ Preferred / Linked Suppliers';
+        prod.suppliers.forEach(s => {
+            linkedSuppIds.push(s.id);
+            const cost = s.pivot?.last_purchase_cost || prod.average_cost || 0;
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.setAttribute('data-cost', cost);
+            opt.textContent = `⭐ ${s.name} (Past Cost: ₱${parseFloat(cost).toFixed(2)})`;
+            optgroupLinked.appendChild(opt);
+        });
+        suppSelect.appendChild(optgroupLinked);
+    }
+
+    let optgroupAll = document.createElement('optgroup');
+    optgroupAll.label = 'All Suppliers';
+    suppliersData.forEach(s => {
+        if (!linkedSuppIds.includes(s.id)) {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.setAttribute('data-cost', prod.average_cost || 0);
+            opt.textContent = s.name;
+            optgroupAll.appendChild(opt);
+        }
+    });
+    suppSelect.appendChild(optgroupAll);
+
+    if (prod.suppliers && prod.suppliers.length > 0) {
+        suppSelect.value = prod.suppliers[0].id;
+        const initialCost = prod.suppliers[0].pivot?.last_purchase_cost || prod.average_cost || 0;
+        document.getElementById(`pr_cost_${idx}`).value = parseFloat(initialCost).toFixed(2);
     }
 
     calculatePRRow(idx);
+}
+
+function onPRSupplierChange(idx, select) {
+    const selectedOpt = select.options[select.selectedIndex];
+    if (selectedOpt && selectedOpt.hasAttribute('data-cost')) {
+        const cost = selectedOpt.getAttribute('data-cost');
+        if (cost && parseFloat(cost) > 0) {
+            document.getElementById(`pr_cost_${idx}`).value = parseFloat(cost).toFixed(2);
+            calculatePRRow(idx);
+        }
+    }
 }
 
 function onPRUnitChange(idx, select) {

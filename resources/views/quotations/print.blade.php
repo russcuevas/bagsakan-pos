@@ -362,7 +362,7 @@
         <!-- Header -->
         <div class="header">
             <div>
-                <div class="company-name">BAGSAKAN POS & INVENTORY</div>
+                <div class="company-name">MW PRIME VENTURES INC.</div>
                 <div class="company-sub">Wholesale & Retail Trading Distribution</div>
                 <div class="company-sub">Official Order & Quotation Document</div>
             </div>
@@ -515,14 +515,20 @@
         <div class="signature-section">
             <div class="sig-block">
                 <div style="height: 35px;"></div>
-                <div class="sig-line">{{ $quotation->preparer->name ?? 'Authorized Representative' }}</div>
+                @php
+                    $prepName = $quotation->preparer->name ?? '';
+                    if (stripos($prepName, 'Worthy Acosta') !== false) {
+                        $prepName = '';
+                    }
+                @endphp
+                <div class="sig-line">{{ $prepName }}</div>
                 <div class="sig-title">Prepared & Verified By</div>
             </div>
 
             <div class="sig-block">
                 <div style="height: 35px;"></div>
-                <div class="sig-line">Customer Signature / Date</div>
-                <div class="sig-title">Conforme & Acceptance</div>
+                <div class="sig-line">&nbsp;</div>
+                <div class="sig-title">Customer Conforme / Authorized Signature</div>
             </div>
         </div>
 

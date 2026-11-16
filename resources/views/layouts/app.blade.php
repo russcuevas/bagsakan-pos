@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') | Worthy Acosta - Bagsakan POS & Inventory</title>
+    <title>@yield('title', 'Dashboard') | MW PRIME VENTURES INC. - Bagsakan POS & Inventory</title>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,7 +36,7 @@
         <!-- Sidebar Navigation -->
         <aside class="app-sidebar">
             <div class="sidebar-header">
-                <img src="{{ asset('assets/images/logo.png') }}" alt="Worthy Acosta Logo" class="sidebar-brand-logo">
+                <img src="{{ asset('assets/images/logo.png') }}" alt="MW PRIME VENTURES Logo" class="sidebar-brand-logo">
                 <div class="sidebar-brand-text">
                     <span class="brand-title">BAGSAKAN</span>
                     <span class="brand-subtitle">POS & Inventory</span>
@@ -111,6 +111,17 @@
                             <span class="badge badge-warning ms-auto" style="font-size: 0.7rem; padding: 2px 6px;">{{ $pendingQuotationsNavCount }}</span>
                         @endif
                     </a>
+                    <a href="{{ route('deliveries.index') }}"
+                        class="nav-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}">
+                        <i class="bi bi-truck"></i>
+                        <span>Deliveries (DR) & Dispatch</span>
+                        @php
+                            $readyDelNavCount = \App\Models\Delivery::where('status', 'ready_for_delivery')->count();
+                        @endphp
+                        @if($readyDelNavCount > 0)
+                            <span class="badge badge-warning ms-auto" style="font-size: 0.7rem; padding: 2px 6px;">{{ $readyDelNavCount }}</span>
+                        @endif
+                    </a>
                     <a href="{{ route('admin.customers.index') }}"
                         class="nav-item {{ request()->routeIs('admin.customers.*') ? 'active' : '' }}">
                         <i class="bi bi-people"></i>
@@ -133,6 +144,11 @@
                     </a>
 
                     <div class="nav-section-title">Reports & Control</div>
+                    <a href="{{ route('reports.transactions') }}"
+                        class="nav-item {{ request()->routeIs('reports.transactions') ? 'active' : '' }}">
+                        <i class="bi bi-clock-history"></i>
+                        <span>Transaction History</span>
+                    </a>
                     <a href="{{ route('admin.reports.sales') }}"
                         class="nav-item {{ request()->routeIs('admin.reports.sales') ? 'active' : '' }}">
                         <i class="bi bi-bar-chart-line"></i>
@@ -201,6 +217,16 @@
                         <i class="bi bi-box-arrow-in-down"></i>
                         <span>Inbound Goods Receiving</span>
                     </a>
+                    <a href="{{ route('deliveries.index') }}"
+                        class="nav-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}">
+                        <i class="bi bi-truck"></i>
+                        <span>Deliveries (DR) & Dispatch</span>
+                    </a>
+                    <a href="{{ route('reports.transactions') }}"
+                        class="nav-item {{ request()->routeIs('reports.transactions') ? 'active' : '' }}">
+                        <i class="bi bi-clock-history"></i>
+                        <span>Transaction History</span>
+                    </a>
                     <a href="{{ route('staff.inventory.index') }}"
                         class="nav-item {{ request()->routeIs('staff.inventory.*') ? 'active' : '' }}">
                         <i class="bi bi-boxes"></i>
@@ -210,6 +236,28 @@
                         class="nav-item {{ request()->routeIs('staff.spoilage.*') ? 'active' : '' }}">
                         <i class="bi bi-trash3"></i>
                         <span>Report Spoilage</span>
+                    </a>
+                @elseif(auth()->user()->isCashier())
+                    <!-- Cashier Navigation -->
+                    <div class="nav-section-title">POS & Counter Checkout</div>
+                    <a href="{{ route('cashier.pos') }}" class="nav-item">
+                        <i class="bi bi-display"></i>
+                        <span>Launch POS Terminal</span>
+                    </a>
+                    <a href="{{ route('deliveries.index') }}"
+                        class="nav-item {{ request()->routeIs('deliveries.*') ? 'active' : '' }}">
+                        <i class="bi bi-truck"></i>
+                        <span>Deliveries (DR) & Payment</span>
+                    </a>
+                    <a href="{{ route('cashier.sales.index') }}"
+                        class="nav-item {{ request()->routeIs('cashier.sales.*') ? 'active' : '' }}">
+                        <i class="bi bi-receipt"></i>
+                        <span>Today's Counter Sales</span>
+                    </a>
+                    <a href="{{ route('reports.transactions') }}"
+                        class="nav-item {{ request()->routeIs('reports.transactions') ? 'active' : '' }}">
+                        <i class="bi bi-clock-history"></i>
+                        <span>Transaction History</span>
                     </a>
                 @endif
             </nav>

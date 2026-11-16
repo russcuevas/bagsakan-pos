@@ -20,7 +20,9 @@ use App\Http\Controllers\Admin\AdminWarehouseController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Cashier\CashierPOSController;
 use App\Http\Controllers\Cashier\CashierSalesHistoryController;
+use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\QuotationController;
+use App\Http\Controllers\TransactionHistoryController;
 use App\Http\Controllers\Staff\StaffDashboardController;
 use App\Http\Controllers\Staff\StaffInventoryController;
 use App\Http\Controllers\Staff\StaffProductController;
@@ -54,12 +56,31 @@ Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])->
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
-// Shared Quotation Routes (Print & Modal data accessible to all authenticated roles)
+// Shared PO Print & General Authenticated Operations
 Route::middleware(['auth'])->group(function () {
+    Route::get('/purchases/{purchase}/print', [AdminPurchaseController::class, 'print'])->name('purchases.print.shared');
+
+    // Deliveries Module & Customer Dispatch
+    Route::get('/deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
+    Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
+    Route::get('/deliveries/{delivery}/print', [DeliveryController::class, 'print'])->name('deliveries.print');
+    Route::post('/deliveries/{delivery}/dispatch', [DeliveryController::class, 'dispatchDelivery'])->name('deliveries.dispatch');
+    Route::post('/deliveries/{delivery}/deliver', [DeliveryController::class, 'markDelivered'])->name('deliveries.deliver');
+    Route::post('/deliveries/{delivery}/customer-payment', [DeliveryController::class, 'processCustomerPayment'])->name('deliveries.customer-payment');
+
+    // Master Transaction History Report (Per Supplier, Customer, Item)
+    Route::get('/reports/transactions', [TransactionHistoryController::class, 'index'])->name('reports.transactions');
+});
+
+// Quotations Management (Strictly restricted to Purchasing and Admin only)
+Route::middleware(['auth', 'role:admin,purchasing'])->group(function () {
     Route::get('/quotations/{quotation}/print', [QuotationController::class, 'print'])->name('quotations.print');
     Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
     Route::post('/quotations', [QuotationController::class, 'store'])->name('quotations.store');
     Route::put('/quotations/{quotation}', [QuotationController::class, 'update'])->name('quotations.update');
+    Route::delete('/quotations/{quotation}/items/{item}', [QuotationController::class, 'removeItem'])->name('quotations.items.destroy');
+    Route::post('/quotations/{quotation}/generate-pr', [QuotationController::class, 'generatePR'])->name('quotations.generate-pr');
+    Route::post('/quotations/{quotation}/items/{item}/generate-pr', [QuotationController::class, 'generatePR'])->name('quotations.items.generate-pr');
     Route::post('/quotations/{quotation}/approve', [QuotationController::class, 'approve'])->name('quotations.approve');
     Route::post('/quotations/{quotation}/reject', [QuotationController::class, 'reject'])->name('quotations.reject');
     Route::put('/quotations/{quotation}/status', [QuotationController::class, 'updateStatus'])->name('quotations.status');
@@ -106,6 +127,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/quotations', [AdminQuotationController::class, 'store'])->name('quotations.store');
     Route::get('/quotations/{quotation}', [AdminQuotationController::class, 'show'])->name('quotations.show');
     Route::put('/quotations/{quotation}', [AdminQuotationController::class, 'update'])->name('quotations.update');
+    Route::delete('/quotations/{quotation}/items/{item}', [AdminQuotationController::class, 'removeItem'])->name('quotations.items.destroy');
+    Route::post('/quotations/{quotation}/generate-pr', [AdminQuotationController::class, 'generatePR'])->name('quotations.generate-pr');
+    Route::post('/quotations/{quotation}/items/{item}/generate-pr', [AdminQuotationController::class, 'generatePR'])->name('quotations.items.generate-pr');
     Route::post('/quotations/{quotation}/approve', [AdminQuotationController::class, 'approve'])->name('quotations.approve');
     Route::post('/quotations/{quotation}/reject', [AdminQuotationController::class, 'reject'])->name('quotations.reject');
     Route::put('/quotations/{quotation}/status', [AdminQuotationController::class, 'updateStatus'])->name('quotations.status');
@@ -139,6 +163,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/purchases', [AdminPurchaseController::class, 'index'])->name('purchases.index');
     Route::post('/purchases', [AdminPurchaseController::class, 'store'])->name('purchases.store');
     Route::get('/purchases/{purchase}', [AdminPurchaseController::class, 'show'])->name('purchases.show');
+    Route::put('/purchases/{purchase}', [AdminPurchaseController::class, 'update'])->name('purchases.update');
+    Route::get('/purchases/{purchase}/print', [AdminPurchaseController::class, 'print'])->name('purchases.print');
     Route::post('/purchases/{purchase}/receive', [AdminPurchaseController::class, 'receive'])->name('purchases.receive');
     Route::get('/purchases/{purchase}/receiving-history', [AdminPurchaseController::class, 'receivingHistory'])->name('purchases.receiving-history');
 
@@ -149,6 +175,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Spoilage & Wastage Approvals
     Route::get('/spoilage', [AdminSpoilageController::class, 'index'])->name('spoilage.index');
     Route::post('/spoilage', [AdminSpoilageController::class, 'store'])->name('spoilage.store');
+    Route::put('/spoilage/{spoilage}', [AdminSpoilageController::class, 'update'])->name('spoilage.update');
     Route::post('/spoilage/{spoilage}/approve', [AdminSpoilageController::class, 'approve'])->name('spoilage.approve');
     Route::post('/spoilage/{spoilage}/reject', [AdminSpoilageController::class, 'reject'])->name('spoilage.reject');
 
@@ -215,6 +242,7 @@ Route::middleware(['auth', 'role:purchasing,admin'])->prefix('staff')->name('sta
     Route::get('/purchases', [StaffPurchaseController::class, 'index'])->name('purchases.index');
     Route::post('/purchases', [StaffPurchaseController::class, 'store'])->name('purchases.store');
     Route::get('/purchases/{purchase}', [StaffPurchaseController::class, 'show'])->name('purchases.show');
+    Route::get('/purchases/{purchase}/print', [StaffPurchaseController::class, 'print'])->name('purchases.print');
     Route::post('/purchases/{purchase}/receive', [StaffPurchaseController::class, 'receive'])->name('purchases.receive');
     Route::get('/purchases/{purchase}/receiving-history', [StaffPurchaseController::class, 'receivingHistory'])->name('purchases.receiving-history');
 
@@ -239,9 +267,6 @@ Route::middleware(['auth', 'role:cashier,admin'])->prefix('cashier')->name('cash
     Route::get('/pos', [CashierPOSController::class, 'index'])->name('pos');
     Route::get('/pos/products', [CashierPOSController::class, 'searchProducts'])->name('pos.products');
     Route::post('/pos/checkout', [CashierPOSController::class, 'checkout'])->name('pos.checkout');
-
-    // Cashier Quotations list
-    Route::get('/quotations', [QuotationController::class, 'index'])->name('quotations.index');
 
     Route::get('/sales', [CashierSalesHistoryController::class, 'index'])->name('sales.index');
     Route::get('/sales/{sale}', [CashierSalesHistoryController::class, 'show'])->name('sales.show');

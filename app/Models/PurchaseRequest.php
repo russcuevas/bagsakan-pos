@@ -11,6 +11,7 @@ class PurchaseRequest extends Model
 
     protected $fillable = [
         'pr_number',
+        'quotation_id',
         'request_date',
         'needed_by_date',
         'warehouse_id',
@@ -55,5 +56,10 @@ class PurchaseRequest extends Model
     public function purchases()
     {
         return $this->hasMany(Purchase::class, 'purchase_request_id');
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class);
     }
 }

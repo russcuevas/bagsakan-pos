@@ -463,6 +463,7 @@ class AdminPurchaseRequestController extends Controller
                 $purchase = Purchase::create([
                     'purchase_number' => $poNumber,
                     'purchase_request_id' => $purchaseRequest->id,
+                    'quotation_id' => $purchaseRequest->quotation_id,
                     'supplier_id' => $supplier->id,
                     'warehouse_id' => $purchaseRequest->warehouse_id ?? Warehouse::where('is_active', true)->first()->id,
                     'purchase_date' => now()->toDateString(),

@@ -1095,9 +1095,9 @@
                 </style>
             </head>
             <body>
-                <div class="text-center bold" style="font-size: 14px; letter-spacing: 0.5px;">Bagsakan Kalidad Food Products Trading</div>
-                <div class="text-center" style="font-size: 11px;">Wholesale & Retail Produce</div>
-                <div class="text-center" style="font-size: 10px;">Trading Post Hub, Balintawak</div>
+                <div class="text-center bold" style="font-size: 14px; letter-spacing: 0.5px;">MW PRIME VENTURES INC.</div>
+                <div class="text-center" style="font-size: 11px;">Wholesale & Retail Trading Distribution</div>
+                <div class="text-center" style="font-size: 10px;">Trading Post Hub</div>
                 <div class="divider"></div>
                 <div>Invoice: <strong>${sale.sale_number}</strong></div>
                 <div>Date: ${sale.sale_date}</div>

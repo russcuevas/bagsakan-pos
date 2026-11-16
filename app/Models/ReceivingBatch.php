@@ -19,6 +19,11 @@ class ReceivingBatch extends Model
         'invoice_dr_number',
         'initial_quantity',
         'current_quantity',
+        'quantity_damaged',
+        'quantity_rejected',
+        'quantity_missing',
+        'damage_notes',
+        'is_invoice_paid',
         'unit_cost',
         'status',
     ];
@@ -27,6 +32,10 @@ class ReceivingBatch extends Model
         'receipt_date' => 'date',
         'initial_quantity' => 'decimal:4',
         'current_quantity' => 'decimal:4',
+        'quantity_damaged' => 'decimal:4',
+        'quantity_rejected' => 'decimal:4',
+        'quantity_missing' => 'decimal:4',
+        'is_invoice_paid' => 'boolean',
         'unit_cost' => 'decimal:4',
     ];
 

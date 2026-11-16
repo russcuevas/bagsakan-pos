@@ -120,6 +120,26 @@ class Quotation extends Model
         return $this->hasMany(QuotationItem::class);
     }
 
+    public function purchaseRequests()
+    {
+        return $this->hasMany(PurchaseRequest::class);
+    }
+
+    public function purchases()
+    {
+        return $this->hasMany(Purchase::class);
+    }
+
+    public function deliveries()
+    {
+        return $this->hasMany(Delivery::class);
+    }
+
+    public function latestDelivery()
+    {
+        return $this->hasOne(Delivery::class)->latestOfMany();
+    }
+
     public function getCustomerDisplayNameAttribute()
     {
         if ($this->customer) {

@@ -62,6 +62,17 @@
             <div class="stat-helper"><a href="{{ route('admin.receivables.index') }}" style="color: var(--color-primary-blue); font-weight: 600;">View customer balances &rarr;</a></div>
         </div>
 
+        <div class="stat-card {{ $totalOverdueAR > 0 ? 'accent-red' : '' }}" style="{{ $totalOverdueAR > 0 ? 'border-left: 4px solid #dc2626;' : '' }}">
+            <div class="stat-header">
+                <span class="stat-label" style="{{ $totalOverdueAR > 0 ? 'color: #991b1b; font-weight: 700;' : '' }}">Overdue Receivables (AR)</span>
+                <div class="stat-icon" style="background: #fee2e2; color: #dc2626;"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            </div>
+            <div class="stat-value" style="font-size: 1.4rem; color: #dc2626;">₱{{ number_format($totalOverdueAR, 2) }}</div>
+            <div class="stat-helper" style="color: #991b1b;">
+                <strong>{{ $overdueARCount }}</strong> overdue invoice(s)
+            </div>
+        </div>
+
         <div class="stat-card">
             <div class="stat-header">
                 <span class="stat-label">Supplier Payables (AP)</span>
@@ -69,6 +80,17 @@
             </div>
             <div class="stat-value" style="font-size: 1.4rem; color: #991B1B;">₱{{ number_format($totalPayables, 2) }}</div>
             <div class="stat-helper"><a href="{{ route('admin.suppliers.index') }}" style="color: var(--color-primary-blue); font-weight: 600;">View supplier balances &rarr;</a></div>
+        </div>
+
+        <div class="stat-card {{ $totalOverdueAP > 0 ? 'accent-red' : '' }}" style="{{ $totalOverdueAP > 0 ? 'border-left: 4px solid #b91c1c;' : '' }}">
+            <div class="stat-header">
+                <span class="stat-label" style="{{ $totalOverdueAP > 0 ? 'color: #991b1b; font-weight: 700;' : '' }}">Overdue Payables (AP)</span>
+                <div class="stat-icon" style="background: #fef2f2; color: #b91c1c;"><i class="bi bi-clock-history"></i></div>
+            </div>
+            <div class="stat-value" style="font-size: 1.4rem; color: #b91c1c;">₱{{ number_format($totalOverdueAP, 2) }}</div>
+            <div class="stat-helper" style="color: #991b1b;">
+                <strong>{{ $overdueAPCount }}</strong> past-terms PO bill(s)
+            </div>
         </div>
 
         <div class="stat-card accent-red">
@@ -89,6 +111,110 @@
             <div class="stat-helper">{{ $outOfStockCount }} currently out of stock</div>
         </div>
     </div>
+
+    <!-- Overdue Invoices & Bills Breakdown Card -->
+    @if($overdueARCount > 0 || $overdueAPCount > 0)
+    <div class="card mb-4" style="border: 1px solid #fecaca; background: #fff;">
+        <div class="card-header" style="background: #fff5f5; border-bottom: 1px solid #fed7d7; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h3 class="card-title" style="color: #991b1b; display: flex; align-items: center; gap: 8px;">
+                    <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+                    Overdue Payment Alerts (Accounts Receivable & Accounts Payable)
+                </h3>
+                <p class="card-description" style="color: #7f1d1d; margin: 0;">Invoices and bills that have exceeded allowable credit payment windows</p>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <span class="badge badge-danger">AR Overdue: ₱{{ number_format($totalOverdueAR, 2) }}</span>
+                <span class="badge badge-danger" style="background: #7f1d1d;">AP Overdue: ₱{{ number_format($totalOverdueAP, 2) }}</span>
+            </div>
+        </div>
+        <div class="card-body" style="padding: 16px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;">
+                <!-- Overdue Customer AR Table -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #f8fafc; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b; display: flex; justify-content: space-between; align-items: center;">
+                        <span><i class="bi bi-person-x-fill text-danger me-1"></i> Overdue Customer Receivables ({{ $overdueARCount }})</span>
+                        <a href="{{ route('admin.receivables.index') }}" style="font-size: 0.76rem; color: #2563eb;">Collect &rarr;</a>
+                    </div>
+                    <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+                        <table class="table mb-0" style="font-size: 0.8rem; width: 100%;">
+                            <thead style="background: #f1f5f9; position: sticky; top: 0;">
+                                <tr>
+                                    <th>Customer / Sale #</th>
+                                    <th>Due Date</th>
+                                    <th style="text-align: center;">Overdue</th>
+                                    <th style="text-align: right;">Unpaid Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($overdueSales as $os)
+                                    <tr>
+                                        <td>
+                                            <div style="font-weight: 700;">{{ $os->customer->name ?? 'Walk-in Customer' }}</div>
+                                            <div style="font-size: 0.72rem; color: #64748b;">{{ $os->sale_number }}</div>
+                                        </td>
+                                        <td style="color: #64748b;">{{ $os->effective_due_date ? \Carbon\Carbon::parse($os->effective_due_date)->format('M d, Y') : 'N/A' }}</td>
+                                        <td style="text-align: center;">
+                                            <span class="badge badge-danger">{{ $os->days_overdue }} days</span>
+                                        </td>
+                                        <td style="text-align: right; font-weight: 800; color: #dc2626;">
+                                            ₱{{ number_format($os->unpaid_balance, 2) }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="text-center py-3 text-muted">No overdue customer receivables.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Overdue Supplier AP Table -->
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <div style="background: #f8fafc; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b; display: flex; justify-content: space-between; align-items: center;">
+                        <span><i class="bi bi-truck-flatbed text-danger me-1"></i> Overdue Supplier Payables ({{ $overdueAPCount }})</span>
+                        <a href="{{ route('admin.suppliers.index') }}" style="font-size: 0.76rem; color: #2563eb;">Manage AP &rarr;</a>
+                    </div>
+                    <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+                        <table class="table mb-0" style="font-size: 0.8rem; width: 100%;">
+                            <thead style="background: #f1f5f9; position: sticky; top: 0;">
+                                <tr>
+                                    <th>Supplier / PO #</th>
+                                    <th>Terms Due</th>
+                                    <th style="text-align: center;">Overdue</th>
+                                    <th style="text-align: right;">Unpaid Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($overduePurchases as $op)
+                                    <tr>
+                                        <td>
+                                            <div style="font-weight: 700;">{{ $op->supplier->name ?? 'Supplier' }}</div>
+                                            <div style="font-size: 0.72rem; color: #64748b;">{{ $op->purchase_number }}</div>
+                                        </td>
+                                        <td style="color: #64748b;">{{ $op->calculated_due_date ? $op->calculated_due_date->format('M d, Y') : 'N/A' }}</td>
+                                        <td style="text-align: center;">
+                                            <span class="badge badge-danger" style="background: #991b1b;">{{ $op->days_overdue }} days</span>
+                                        </td>
+                                        <td style="text-align: right; font-weight: 800; color: #991b1b;">
+                                            ₱{{ number_format($op->unpaid_balance, 2) }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="text-center py-3 text-muted">No overdue supplier payables.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
 
     <!-- Charts & Tables Layout -->
     <div class="dashboard-charts-grid">

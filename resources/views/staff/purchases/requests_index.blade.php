@@ -373,7 +373,7 @@ function addPRRow() {
             <input type="hidden" name="items[${idx}][conversion_factor]" id="pr_conv_${idx}" value="1">
         </td>
         <td style="padding: 8px 10px;">
-            <select name="items[${idx}][supplier_id]" id="pr_supplier_${idx}" class="form-select form-select-sm" required>
+            <select name="items[${idx}][supplier_id]" id="pr_supplier_${idx}" class="form-select form-select-sm" onchange="onPRSupplierChange(${idx}, this)" required>
                 <option value="">-- Select Supplier --</option>
                 ${suppliersData.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
             </select>
@@ -418,11 +418,55 @@ function onPRProductChange(idx, select) {
         });
     }
 
+    const suppSelect = document.getElementById(`pr_supplier_${idx}`);
+    suppSelect.innerHTML = `<option value="">-- Select Supplier --</option>`;
+    const linkedSuppIds = [];
     if (prod.suppliers && prod.suppliers.length > 0) {
-        document.getElementById(`pr_supplier_${idx}`).value = prod.suppliers[0].id;
+        let optgroupLinked = document.createElement('optgroup');
+        optgroupLinked.label = '⭐ Preferred / Linked Suppliers';
+        prod.suppliers.forEach(s => {
+            linkedSuppIds.push(s.id);
+            const cost = s.pivot?.last_purchase_cost || prod.average_cost || 0;
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.setAttribute('data-cost', cost);
+            opt.textContent = `⭐ ${s.name} (Past Cost: ₱${parseFloat(cost).toFixed(2)})`;
+            optgroupLinked.appendChild(opt);
+        });
+        suppSelect.appendChild(optgroupLinked);
+    }
+
+    let optgroupAll = document.createElement('optgroup');
+    optgroupAll.label = 'All Suppliers';
+    suppliersData.forEach(s => {
+        if (!linkedSuppIds.includes(s.id)) {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.setAttribute('data-cost', prod.average_cost || 0);
+            opt.textContent = s.name;
+            optgroupAll.appendChild(opt);
+        }
+    });
+    suppSelect.appendChild(optgroupAll);
+
+    if (prod.suppliers && prod.suppliers.length > 0) {
+        suppSelect.value = prod.suppliers[0].id;
+        const initialCost = prod.suppliers[0].pivot?.last_purchase_cost || prod.average_cost || 0;
+        document.getElementById(`pr_cost_${idx}`).value = parseFloat(initialCost).toFixed(2);
     }
 
     calculatePRRow(idx);
+}
+
+function onPRSupplierChange(idx, select) {
+    const selectedOpt = select.options[select.selectedIndex];
+    if (selectedOpt && selectedOpt.hasAttribute('data-cost')) {
+        const cost = selectedOpt.getAttribute('data-cost');
+        if (cost && parseFloat(cost) > 0) {
+            document.getElementById(`pr_cost_${idx}`).value = parseFloat(cost).toFixed(2);
+            calculatePRRow(idx);
+        }
+    }
 }
 
 function onPRUnitChange(idx, select) {

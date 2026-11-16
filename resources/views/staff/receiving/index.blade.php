@@ -145,7 +145,7 @@
                         <div style="font-size: 0.8rem; color: var(--text-muted);">Supplier: <strong>${p.supplier ? p.supplier.name : ''}</strong> | Dest: <strong>${p.warehouse ? p.warehouse.name : ''}</strong></div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; margin-bottom: 16px; align-items: flex-end;">
                         <div class="form-group">
                             <label class="form-label">Delivery Receipt (DR) / Invoice # <span class="text-danger">*</span></label>
                             <input type="text" name="invoice_dr_number" class="form-control" value="${p.invoice_dr_number || ''}" placeholder="e.g. DR-10558" required>
@@ -154,18 +154,34 @@
                             <label class="form-label">Receipt Date <span class="text-danger">*</span></label>
                             <input type="date" name="receipt_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                         </div>
+                        <div class="form-group">
+                            <label class="form-check" style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 8px 12px; border-radius: 6px; margin-bottom: 0;">
+                                <input type="checkbox" name="is_invoice_paid" value="1" style="width: 18px; height: 18px; accent-color: #16a34a;">
+                                <div>
+                                    <strong style="color: #15803d; font-size: 0.82rem;"><i class="bi bi-check2-circle me-1"></i> Invoice Paid (Nabayaran)?</strong>
+                                    <div style="font-size: 0.70rem; color: #64748b;">Uncheck if terms/credit (adds to AP)</div>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
-                    <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 8px;">Verify Actual Delivered Quantities</h4>
-                    <table class="custom-table" style="font-size: 0.84rem;">
+                    <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 8px;">Verify Actual Delivered Quantities & Discrepancies</h4>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; font-size: 0.75rem; color: #64748b; margin-bottom: 10px;">
+                        <i class="bi bi-info-circle me-1 text-primary"></i> <strong>Inspection Guide:</strong> Input acceptable quantity to add to inventory. Log any Damaged, Rejected, or Missing quantities for supplier claims.
+                    </div>
+                    <div class="table-responsive">
+                    <table class="custom-table" style="font-size: 0.82rem;">
                         <thead>
                             <tr>
                                 <th>Product SKU</th>
                                 <th>Unit</th>
                                 <th style="text-align: center;">Ordered</th>
                                 <th style="text-align: center;">Prev Received</th>
-                                <th style="text-align: center;">Deficit to Date</th>
-                                <th style="text-align: center;">Receive Now</th>
+                                <th style="text-align: center;">Good / Acceptable <span class="text-success">*</span></th>
+                                <th style="text-align: center; color: #b45309;">Damaged</th>
+                                <th style="text-align: center; color: #dc2626;">Rejected</th>
+                                <th style="text-align: center; color: #64748b;">Missing</th>
+                                <th style="text-align: center;">Notes / Remarks</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -184,15 +200,27 @@
                                     <td><span class="badge badge-navy">${l.unit_name}</span></td>
                                     <td style="text-align: center; font-weight: 700;">${ordered.toFixed(2)}</td>
                                     <td style="text-align: center; font-weight: 600;">${prevReceived.toFixed(2)}</td>
-                                    <td style="text-align: center; font-weight: 700; color: ${deficit > 0 ? '#b45309' : '#16a34a'};">${deficit.toFixed(2)}</td>
-                                    <td style="text-align: center; width: 140px;">
-                                        <input type="number" step="0.01" min="0" max="${deficit > 0 ? deficit : ordered}" name="items[${i}][quantity_received]" class="form-control form-control-sm text-center fw-bold" value="${deficit.toFixed(2)}" required>
+                                    <td style="text-align: center; width: 110px;">
+                                        <input type="number" step="0.01" min="0" max="${deficit > 0 ? deficit : ordered}" name="items[${i}][quantity_received]" class="form-control form-control-sm text-center fw-bold text-success" value="${deficit.toFixed(2)}" title="Good stock received" required>
+                                    </td>
+                                    <td style="text-align: center; width: 85px;">
+                                        <input type="number" step="0.01" min="0" name="items[${i}][quantity_damaged]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Damaged goods">
+                                    </td>
+                                    <td style="text-align: center; width: 85px;">
+                                        <input type="number" step="0.01" min="0" name="items[${i}][quantity_rejected]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Rejected goods">
+                                    </td>
+                                    <td style="text-align: center; width: 85px;">
+                                        <input type="number" step="0.01" min="0" name="items[${i}][quantity_missing]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Missing / Kulang">
+                                    </td>
+                                    <td style="width: 160px;">
+                                        <input type="text" name="items[${i}][damage_notes]" class="form-control form-control-sm" placeholder="Notes (optional)">
                                     </td>
                                 </tr>
                                 `;
                             }).join('')}
                         </tbody>
                     </table>
+                    </div>
                 `;
             });
     }

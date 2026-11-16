@@ -4,7 +4,22 @@
 @section('page_title', 'Purchases & Supplier Invoices')
 
 @section('content')
-<div class="card">
+<!-- Tabs Header: POs vs Delivered Items (Warehouse Portal) -->
+<div style="display: flex; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 20px; background: #fff; padding: 6px 16px; border-radius: 8px 8px 0 0;">
+    <button type="button" class="btn btn-link tab-btn active" id="tabBtnPO" onclick="switchAdminPOTab('po')"
+        style="text-decoration: none; font-weight: 700; color: #1e40af; border-bottom: 3px solid #1e40af; border-radius: 0; padding: 10px 16px; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="bi bi-cart-check-fill"></i> Purchase Orders (PO)
+        <span class="badge badge-navy ms-1">{{ $purchases->count() }}</span>
+    </button>
+    <button type="button" class="btn btn-link tab-btn" id="tabBtnDelivered" onclick="switchAdminPOTab('delivered')"
+        style="text-decoration: none; font-weight: 600; color: #64748b; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 16px; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="bi bi-truck"></i> Delivered Items (Warehouse Portal)
+        <span class="badge badge-success ms-1">{{ $deliveredBatches->count() }}</span>
+    </button>
+</div>
+
+<!-- Tab Pane 1: Purchase Orders (PO) -->
+<div id="poTabPane" class="card">
     <div class="card-header">
         <div>
             <h2 class="card-title">Purchases & Inbound Receipts</h2>
@@ -94,11 +109,108 @@
                                             <i class="bi bi-clock-history me-1"></i> History
                                         </button>
                                     @endif
+                                    @if($p->status !== 'received' || $deficit > 0)
+                                        <button type="button" class="btn btn-sm btn-warning" onclick="openEditPurchaseModal({{ $p->id }})" title="Edit PO Details & Items">
+                                            <i class="bi bi-pencil me-1"></i> Edit
+                                        </button>
+                                    @endif
+                                    <a href="{{ route('admin.purchases.print', $p->id) }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Print / Save to PDF">
+                                        <i class="bi bi-printer"></i> PDF
+                                    </a>
                                     <button type="button" class="btn btn-sm btn-secondary" onclick="viewPurchase({{ $p->id }})" title="View PO Details">
                                         <i class="bi bi-eye"></i> View
                                     </button>
                                 </div>
                             </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tab Pane 2: Delivered Items (Warehouse Portal) -->
+<div id="deliveredItemsTabPane" class="card" style="display: none;">
+    <div class="card-header" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+        <div>
+            <h2 class="card-title"><i class="bi bi-truck text-success me-2"></i> Delivered Items & Batch Intake (Warehouse Portal)</h2>
+            <p class="card-description">Live stream of delivered inventory batches, supplier delivery receipts (DR), discrepancies, and invoice payment statuses straight from the warehouse portal</p>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="custom-table datatable-init">
+                <thead>
+                    <tr>
+                        <th>Batch Code</th>
+                        <th>PO Ref #</th>
+                        <th>Supplier DR / Inv #</th>
+                        <th>Product & SKU</th>
+                        <th>Supplier</th>
+                        <th>Warehouse</th>
+                        <th>Delivered Qty</th>
+                        <th>Discrepancy (Damaged/Rejected/Missing)</th>
+                        <th>Invoice Status</th>
+                        <th>Receipt Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($deliveredBatches as $b)
+                        <tr>
+                            <td><strong>{{ $b->batch_code }}</strong></td>
+                            <td>
+                                @if($b->purchase)
+                                    <a href="javascript:void(0)" onclick="viewPurchase({{ $b->purchase_id }})" class="badge badge-navy text-decoration-none" title="View parent PO">
+                                        {{ $b->purchase->purchase_number }}
+                                    </a>
+                                @else
+                                    <span class="text-muted">Direct Batch</span>
+                                @endif
+                            </td>
+                            <td>{{ $b->invoice_dr_number ?? 'Pending DR' }}</td>
+                            <td>
+                                <strong>{{ $b->product->name ?? 'N/A' }}</strong>
+                                <div style="font-size: 0.74rem; color: var(--text-light);">{{ $b->product->sku ?? '' }}</div>
+                            </td>
+                            <td>{{ $b->supplier->name ?? 'N/A' }}</td>
+                            <td><span class="badge badge-navy">{{ $b->warehouse->name ?? 'Main' }}</span></td>
+                            <td style="font-weight: 800; color: #065F46;">
+                                {{ number_format($b->initial_quantity, 2) }} {{ $b->product->base_unit ?? '' }}
+                            </td>
+                            <td>
+                                @php
+                                    $hasDiscrepancy = ($b->quantity_damaged > 0 || $b->quantity_rejected > 0 || $b->quantity_missing > 0);
+                                @endphp
+                                @if($hasDiscrepancy)
+                                    <div style="font-size: 0.74rem;">
+                                        @if($b->quantity_damaged > 0)
+                                            <span class="text-danger"><i class="bi bi-x-circle me-1"></i>Damaged: <strong>{{ number_format($b->quantity_damaged, 1) }}</strong></span><br>
+                                        @endif
+                                        @if($b->quantity_rejected > 0)
+                                            <span style="color: #b45309;"><i class="bi bi-slash-circle me-1"></i>Rejected: <strong>{{ number_format($b->quantity_rejected, 1) }}</strong></span><br>
+                                        @endif
+                                        @if($b->quantity_missing > 0)
+                                            <span class="text-secondary"><i class="bi bi-dash-circle me-1"></i>Missing: <strong>{{ number_format($b->quantity_missing, 1) }}</strong></span><br>
+                                        @endif
+                                        @if($b->damage_notes)
+                                            <small class="text-muted fst-italic">{{ $b->damage_notes }}</small>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="badge badge-success"><i class="bi bi-check-circle me-1"></i> Clean Delivery</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($b->is_invoice_paid)
+                                    <span class="badge badge-success"><i class="bi bi-check-circle-fill me-1"></i> Paid</span>
+                                @else
+                                    <span class="badge badge-warning" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">
+                                        <i class="bi bi-clock-history me-1"></i> On Terms / AP
+                                    </span>
+                                @endif
+                            </td>
+                            <td style="font-size: 0.8rem; color: var(--text-light);">{{ $b->receipt_date ? $b->receipt_date->format('M d, Y') : 'N/A' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -208,6 +320,103 @@
     </div>
 </div>
 
+<!-- Edit Purchase Modal -->
+<div id="editPurchaseModal" class="modal-overlay">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-header">
+            <h3 class="modal-title"><i class="bi bi-pencil text-warning me-2"></i> Edit Purchase Order: <span id="editPoNumberText"></span></h3>
+            <button type="button" class="modal-close-btn" data-close-modal="editPurchaseModal"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <form id="editPurchaseForm" onsubmit="submitEditPurchase(event)">
+            @csrf
+            <input type="hidden" id="edit_po_id">
+            <div class="modal-body">
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                    <div class="form-group">
+                        <label class="form-label" for="edit_po_sup">Primary / Default Supplier</label>
+                        <select id="edit_po_sup" name="supplier_id" class="form-select">
+                            <option value="">-- Multi-Supplier (Select Per Line Item) --</option>
+                            @foreach($suppliers as $s)
+                                <option value="{{ $s->id }}" data-terms="{{ $s->payment_terms }}">{{ $s->name }} ({{ $s->payment_terms }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="edit_po_wh">Destination Warehouse <span class="text-danger">*</span></label>
+                        <select id="edit_po_wh" name="warehouse_id" class="form-select" required>
+                            @foreach($warehouses as $w)
+                                <option value="{{ $w->id }}">{{ $w->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="edit_po_date">Purchase Date <span class="text-danger">*</span></label>
+                        <input type="date" id="edit_po_date" name="purchase_date" class="form-control" required>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+                    <div class="form-group">
+                        <label class="form-label" for="edit_po_dr">Supplier Invoice / DR Number</label>
+                        <input type="text" id="edit_po_dr" name="invoice_dr_number" class="form-control" placeholder="e.g. DR 10558 or SI 88910">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="edit_po_terms">Payment Terms</label>
+                        <input type="text" id="edit_po_terms" name="payment_terms" class="form-control" placeholder="e.g. 15 Days, Cash, 30 Days">
+                    </div>
+                </div>
+
+                <!-- Line items table -->
+                <div style="margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <label class="form-label" style="margin-bottom: 0; font-size: 0.95rem;">
+                            <i class="bi bi-list-check text-primary me-1"></i> Line Items (Fully Editable)
+                        </label>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="addEditPurchaseLineRow()">
+                            <i class="bi bi-plus-lg me-1"></i> Add Item Line
+                        </button>
+                    </div>
+
+                    <table class="custom-table" style="font-size: 0.84rem;">
+                        <thead>
+                            <tr>
+                                <th style="width: 28%;">Product SKU</th>
+                                <th style="width: 22%;">Supplier <span class="text-primary">*</span></th>
+                                <th style="width: 14%;">Purchase Unit</th>
+                                <th style="width: 11%;">Quantity Ordered</th>
+                                <th style="width: 11%;">Unit Cost (₱)</th>
+                                <th style="width: 10%;">Subtotal (₱)</th>
+                                <th style="width: 4%;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="editPoLineItemsBody">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="5" style="text-align: right; font-weight: 800; font-size: 1rem;">Total Order Amount:</td>
+                                <td style="font-weight: 800; font-size: 1.1rem; color: var(--color-primary-blue);" id="editPoTotalAmountDisplay">₱0.00</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="edit_po_notes">Order Notes / Delivery Remarks</label>
+                    <textarea id="edit_po_notes" name="notes" class="form-control" rows="2" placeholder="Optional notes..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="editPurchaseModal">Cancel</button>
+                <button type="submit" class="btn btn-warning" id="submitEditPoBtn">
+                    <i class="bi bi-check2-circle me-1"></i> Save Changes to PO
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Receive Goods Modal -->
 <div id="receiveGoodsModal" class="modal-overlay">
     <div class="modal-dialog modal-xl">
@@ -238,8 +447,9 @@
         <div class="modal-body" id="viewPurchaseBody">
             <div style="text-align: center; padding: 40px;"><div class="spinner-border text-primary"></div></div>
         </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-primary" data-close-modal="viewPurchaseModal">Close</button>
+        <div class="modal-footer" id="viewPurchaseFooter">
+            <a id="viewPoPrintBtn" href="#" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i> Print / Save to PDF</a>
+            <button type="button" class="btn btn-secondary" data-close-modal="viewPurchaseModal">Close</button>
         </div>
     </div>
 </div>
@@ -390,6 +600,18 @@
             .then(res => {
                 const p = res.data;
                 document.getElementById('viewPoTitle').innerText = `Purchase Order ${p.purchase_number}`;
+                const footer = document.getElementById('viewPurchaseFooter');
+                if (footer) {
+                    let editBtnHtml = '';
+                    if (p.status !== 'received' || (p.deficit_quantity && p.deficit_quantity > 0)) {
+                        editBtnHtml = `<button type="button" class="btn btn-warning" onclick="closeModal('viewPurchaseModal'); openEditPurchaseModal(${p.id})"><i class="bi bi-pencil me-1"></i> Edit PO</button>`;
+                    }
+                    footer.innerHTML = `
+                        ${editBtnHtml}
+                        <a id="viewPoPrintBtn" href="/admin/purchases/${p.id}/print" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i> Print / Save to PDF</a>
+                        <button type="button" class="btn btn-secondary" data-close-modal="viewPurchaseModal">Close</button>
+                    `;
+                }
 
                 document.getElementById('viewPurchaseBody').innerHTML = `
                     <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px; background: var(--body-bg); padding: 14px; border-radius: var(--radius-sm); margin-bottom: 16px;">
@@ -473,26 +695,30 @@
                                 <div style="font-size: 0.74rem; color: var(--text-muted);">${l.product ? l.product.sku : ''}</div>
                                 <input type="hidden" name="items[${i}][line_id]" value="${l.id}">
                             </td>
-                            <td style="padding: 10px 8px;">
-                                <span class="badge badge-navy" style="font-size: 0.76rem;">
-                                    <i class="bi bi-truck me-1"></i>${l.supplier ? l.supplier.name : (p.supplier ? p.supplier.name : 'General')}
-                                </span>
-                            </td>
                             <td style="padding: 10px 8px;"><span class="badge badge-navy">${l.unit_name}</span></td>
                             <td style="padding: 10px 8px; text-align: center; font-weight: 700;">${ordered.toFixed(2)}</td>
                             <td style="padding: 10px 8px; text-align: center; color: var(--color-deep-navy); font-weight: 600;">${prevReceived.toFixed(2)}</td>
-                            <td style="padding: 10px 8px; text-align: center; font-weight: 700; color: ${deficit > 0 ? '#b45309' : '#16a34a'};">
-                                ${deficit.toFixed(2)}
-                            </td>
-                            <td style="padding: 10px 8px; width: 140px;">
+                            <td style="padding: 10px 8px; width: 110px;">
                                 <input type="number" step="0.01" min="0" max="${deficit > 0 ? deficit : ordered}" 
                                     name="items[${i}][quantity_received]" id="admin_receive_qty_${i}" 
-                                    class="form-control form-control-sm text-center fw-bold" 
+                                    class="form-control form-control-sm text-center fw-bold text-success" 
                                     value="${deficit.toFixed(2)}" 
-                                    oninput="checkAdminReceiveDeficits(${p.lines.length})" required>
-                                <div id="admin_deficit_hint_${i}" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; text-align: center;">
-                                    Remaining: 0.00
+                                    oninput="checkAdminReceiveDeficits(${p.lines.length})" title="Good quantity" required>
+                                <div id="admin_deficit_hint_${i}" style="font-size: 0.70rem; color: var(--text-muted); margin-top: 2px; text-align: center;">
+                                    Rem: 0.00
                                 </div>
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_damaged]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Damaged">
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_rejected]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Rejected">
+                            </td>
+                            <td style="padding: 10px 8px; width: 80px;">
+                                <input type="number" step="0.01" min="0" name="items[${i}][quantity_missing]" class="form-control form-control-sm text-center" value="0" placeholder="0" title="Missing">
+                            </td>
+                            <td style="padding: 10px 8px; width: 140px;">
+                                <input type="text" name="items[${i}][damage_notes]" class="form-control form-control-sm" placeholder="Notes (if any)">
                             </td>
                         </tr>
                     `;
@@ -511,34 +737,44 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; margin-bottom: 16px; align-items: flex-end;">
                         <div class="form-group">
                             <label class="form-label">Delivery Receipt (DR) / Invoice # <span class="text-danger">*</span></label>
                             <input type="text" name="invoice_dr_number" class="form-control" placeholder="e.g. DR-10558 or SI-8891" required>
-                            <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">Enter the DR number for this specific shipment.</div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Receipt Date <span class="text-danger">*</span></label>
                             <input type="date" name="receipt_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                         </div>
+                        <div class="form-group">
+                            <label class="form-check" style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 8px 12px; border-radius: 6px; margin-bottom: 0;">
+                                <input type="checkbox" name="is_invoice_paid" value="1" style="width: 18px; height: 18px; accent-color: #16a34a;">
+                                <div>
+                                    <strong style="color: #15803d; font-size: 0.82rem;"><i class="bi bi-check2-circle me-1"></i> Invoice Paid (Nabayaran)?</strong>
+                                    <div style="font-size: 0.70rem; color: #64748b;">Uncheck if terms/credit (adds to AP)</div>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0;">Line Quantities Received by Supplier:</h4>
-                        <span style="font-size: 0.76rem; color: var(--text-muted);">Deficit will auto-update based on quantity received now.</span>
+                        <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0;">Line Quantities Received & Discrepancies:</h4>
+                        <span style="font-size: 0.76rem; color: var(--text-muted);">Deficit will auto-update based on good quantity entered.</span>
                     </div>
 
                     <div class="table-responsive" style="border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 16px;">
-                        <table class="table mb-0" style="font-size: 0.84rem; width: 100%;">
+                        <table class="table mb-0" style="font-size: 0.82rem; width: 100%;">
                             <thead style="background: var(--color-mist-blue);">
                                 <tr>
                                     <th>Product SKU</th>
-                                    <th>Supplier Source</th>
                                     <th>Unit</th>
                                     <th style="text-align: center;">Ordered</th>
                                     <th style="text-align: center;">Prev Received</th>
-                                    <th style="text-align: center;">Deficit to Date</th>
-                                    <th style="text-align: center;">Receive Now</th>
+                                    <th style="text-align: center;">Good / Receive Now <span class="text-success">*</span></th>
+                                    <th style="text-align: center; color: #b45309;">Damaged</th>
+                                    <th style="text-align: center; color: #dc2626;">Rejected</th>
+                                    <th style="text-align: center; color: #64748b;">Missing</th>
+                                    <th style="text-align: center;">Notes / Remarks</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -721,6 +957,199 @@
                     </div>
                 `;
             });
+    }
+
+    // Switch between PO list tab and Delivered Items tab
+    function switchAdminPOTab(tab) {
+        if (tab === 'po') {
+            document.getElementById('poTabPane').style.display = 'block';
+            document.getElementById('deliveredItemsTabPane').style.display = 'none';
+            document.getElementById('tabBtnPO').classList.add('active');
+            document.getElementById('tabBtnPO').style.color = '#1e40af';
+            document.getElementById('tabBtnPO').style.borderBottom = '3px solid #1e40af';
+            document.getElementById('tabBtnDelivered').classList.remove('active');
+            document.getElementById('tabBtnDelivered').style.color = '#64748b';
+            document.getElementById('tabBtnDelivered').style.borderBottom = '3px solid transparent';
+        } else {
+            document.getElementById('poTabPane').style.display = 'none';
+            document.getElementById('deliveredItemsTabPane').style.display = 'block';
+            document.getElementById('tabBtnDelivered').classList.add('active');
+            document.getElementById('tabBtnDelivered').style.color = '#16a34a';
+            document.getElementById('tabBtnDelivered').style.borderBottom = '3px solid #16a34a';
+            document.getElementById('tabBtnPO').classList.remove('active');
+            document.getElementById('tabBtnPO').style.color = '#64748b';
+            document.getElementById('tabBtnPO').style.borderBottom = '3px solid transparent';
+        }
+    }
+
+    let editPoLineIdx = 0;
+
+    async function openEditPurchaseModal(id) {
+        try {
+            const res = await fetch(`/admin/purchases/${id}`, {
+                headers: { 'Accept': 'application/json' }
+            });
+            const json = await res.json();
+            const po = json.data;
+
+            document.getElementById('edit_po_id').value = po.id;
+            document.getElementById('editPoNumberText').innerText = po.purchase_number;
+            document.getElementById('edit_po_sup').value = po.supplier_id || '';
+            document.getElementById('edit_po_wh').value = po.warehouse_id;
+            document.getElementById('edit_po_date').value = po.purchase_date ? po.purchase_date.split('T')[0] : '';
+            document.getElementById('edit_po_dr').value = po.invoice_dr_number || '';
+            document.getElementById('edit_po_terms').value = po.payment_terms || 'Cash';
+            document.getElementById('edit_po_notes').value = po.notes || '';
+
+            const tbody = document.getElementById('editPoLineItemsBody');
+            tbody.innerHTML = '';
+            editPoLineIdx = 0;
+
+            if (po.lines && po.lines.length > 0) {
+                po.lines.forEach(line => {
+                    addEditPurchaseLineRow(line);
+                });
+            } else {
+                addEditPurchaseLineRow();
+            }
+
+            calculateEditPurchaseTotal();
+            openModal('editPurchaseModal');
+        } catch (e) {
+            alert('Failed to load Purchase Order: ' + e.message);
+        }
+    }
+
+    function addEditPurchaseLineRow(line = null) {
+        const i = editPoLineIdx++;
+        const tbody = document.getElementById('editPoLineItemsBody');
+        const tr = document.createElement('tr');
+        tr.id = `edit_po_row_${i}`;
+
+        const prodId = line ? line.product_id : '';
+        const suppId = line ? (line.supplier_id || '') : (document.getElementById('edit_po_sup').value || '');
+        const unitName = line ? line.unit_name : 'kg';
+        const conv = line ? line.conversion_factor : 1;
+        const qty = line ? parseFloat(line.quantity_ordered) : 1;
+        const cost = line ? parseFloat(line.unit_cost) : 0;
+        const lineId = line ? line.id : '';
+
+        tr.innerHTML = `
+            <td>
+                <select name="items[${i}][product_id]" class="form-select form-select-sm" onchange="onEditProductChange(${i}, this.value)" required>
+                    <option value="">-- Choose Product --</option>
+                    @foreach($products as $prod)
+                        <option value="{{ $prod->id }}" data-baseunit="{{ $prod->base_unit }}" ${prodId == '{{ $prod->id }}' ? 'selected' : ''}>
+                            {{ $prod->sku }} - {{ $prod->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <input type="hidden" name="items[${i}][id]" value="${lineId}">
+                <input type="hidden" name="items[${i}][conversion_factor]" id="edit_conv_${i}" value="${conv}">
+            </td>
+            <td>
+                <select name="items[${i}][supplier_id]" id="edit_supp_${i}" class="form-select form-select-sm" required>
+                    <option value="">-- Choose Supplier --</option>
+                    @foreach($suppliers as $sup)
+                        <option value="{{ $sup->id }}" ${suppId == '{{ $sup->id }}' ? 'selected' : ''}>{{ $sup->name }}</option>
+                    @endforeach
+                </select>
+            </td>
+            <td>
+                <input type="text" name="items[${i}][unit_name]" id="edit_unit_${i}" class="form-control form-control-sm" value="${unitName}" required>
+            </td>
+            <td>
+                <input type="number" step="any" min="0.01" name="items[${i}][quantity]" id="edit_qty_${i}" class="form-control form-control-sm text-center" value="${qty}" oninput="calculateEditPurchaseRow(${i})" required>
+            </td>
+            <td>
+                <input type="number" step="0.01" min="0" name="items[${i}][unit_cost]" id="edit_cost_${i}" class="form-control form-control-sm text-end" value="${cost.toFixed(2)}" oninput="calculateEditPurchaseRow(${i})" required>
+            </td>
+            <td>
+                <strong class="d-block text-end" id="edit_subtotal_${i}">₱${(qty * cost).toFixed(2)}</strong>
+            </td>
+            <td style="text-align: center;">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="document.getElementById('edit_po_row_${i}').remove(); calculateEditPurchaseTotal();">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+        calculateEditPurchaseRow(i);
+    }
+
+    function onEditProductChange(i, prodId) {
+        const prod = productsData.find(p => p.id == prodId);
+        if (prod) {
+            document.getElementById(`edit_unit_${i}`).value = prod.base_unit || 'kg';
+            document.getElementById(`edit_conv_${i}`).value = 1;
+        }
+        calculateEditPurchaseRow(i);
+    }
+
+    function calculateEditPurchaseRow(i) {
+        const qtyEl = document.getElementById(`edit_qty_${i}`);
+        const costEl = document.getElementById(`edit_cost_${i}`);
+        const subEl = document.getElementById(`edit_subtotal_${i}`);
+        if (!qtyEl || !costEl || !subEl) return;
+
+        const qty = parseFloat(qtyEl.value) || 0;
+        const cost = parseFloat(costEl.value) || 0;
+        const sub = qty * cost;
+        subEl.innerText = '₱' + sub.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        calculateEditPurchaseTotal();
+    }
+
+    function calculateEditPurchaseTotal() {
+        let total = 0;
+        const tbody = document.getElementById('editPoLineItemsBody');
+        const rows = tbody.querySelectorAll('tr');
+        rows.forEach(tr => {
+            const qtyIn = tr.querySelector('input[name*="[quantity]"]');
+            const costIn = tr.querySelector('input[name*="[unit_cost]"]');
+            if (qtyIn && costIn) {
+                total += (parseFloat(qtyIn.value) || 0) * (parseFloat(costIn.value) || 0);
+            }
+        });
+        document.getElementById('editPoTotalAmountDisplay').innerText = '₱' + total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function submitEditPurchase(e) {
+        e.preventDefault();
+        const poId = document.getElementById('edit_po_id').value;
+        const form = document.getElementById('editPurchaseForm');
+        const btn = document.getElementById('submitEditPoBtn');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+        const formData = new FormData(form);
+        formData.append('_method', 'PUT');
+
+        try {
+            const res = await fetch(`/admin/purchases/${poId}`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'Accept': 'application/json'
+                },
+                body: formData
+            });
+
+            const data = await res.json();
+            if (res.ok && data.success) {
+                alert(data.message || 'Purchase Order updated successfully!');
+                window.location.reload();
+            } else {
+                alert(data.message || 'Error updating purchase order.');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Changes to PO';
+            }
+        } catch (err) {
+            alert('Failed to save PO changes: ' + err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Changes to PO';
+        }
     }
 
     document.addEventListener('DOMContentLoaded', () => {

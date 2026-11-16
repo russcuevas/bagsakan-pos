@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\PurchaseRequest;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\Sale;
+use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
@@ -674,6 +676,180 @@ class AdminQuotationController extends Controller
             }
             return back()->with('error', 'Failed to return quotation: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Remove an individual item from quotation (e.g. if unavailable in inventory)
+     */
+    public function removeItem(Request $request, Quotation $quotation, QuotationItem $item)
+    {
+        if ($quotation->status === 'converted') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot modify an already converted quotation.',
+            ], 422);
+        }
+
+        if ($item->quotation_id !== $quotation->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Item does not belong to this quotation.',
+            ], 422);
+        }
+
+        if ($quotation->items()->count() <= 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Quotation must have at least one item. If you wish to cancel this quotation, please reject or delete it.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($quotation, $item) {
+            $itemDesc = $item->description;
+            $item->delete();
+
+            $subtotal = (float) $quotation->items()->sum('total');
+            $discount = (float) ($quotation->discount_amount ?? 0);
+            $tax = (float) ($quotation->tax_amount ?? 0);
+            $total = max(0, $subtotal - $discount + $tax);
+
+            $quotation->subtotal = $subtotal;
+            $quotation->total_amount = $total;
+            $quotation->save();
+
+            AuditLog::log('quotation_item_deleted', Quotation::class, $quotation->id, null, [
+                'item' => $itemDesc,
+                'quotation_number' => $quotation->quotation_number,
+                'new_total' => $total,
+            ], "Removed item {$itemDesc} from Quotation #{$quotation->quotation_number}");
+        });
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Item removed from quotation successfully.',
+                'quotation' => $quotation->fresh(['items.product', 'customer']),
+            ]);
+        }
+
+        return back()->with('success', 'Item removed from quotation.');
+    }
+
+    /**
+     * Generate Purchase Request (PR) for quotation item(s) lacking stock
+     */
+    public function generatePR(Request $request, Quotation $quotation, ?QuotationItem $item = null)
+    {
+        if ($quotation->status === 'converted') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This quotation is already converted to a sale.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'item_id' => 'nullable|exists:quotation_items,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'estimated_unit_cost' => 'nullable|numeric|min:0',
+            'quantity' => 'nullable|numeric|min:0.001',
+        ]);
+
+        $pr = DB::transaction(function () use ($quotation, $validated, $item, $request) {
+            $warehouseId = $validated['warehouse_id'] ?? Warehouse::where('is_active', true)->first()?->id ?? 1;
+            $prNumber = 'PR-' . date('Ym') . '-' . strtoupper(substr(uniqid(), -5));
+
+            $selectedItem = $item;
+            if (!$selectedItem && !empty($validated['item_id'])) {
+                $selectedItem = QuotationItem::where('quotation_id', $quotation->id)->find($validated['item_id']);
+            }
+
+            $itemsToRequest = [];
+            if ($selectedItem) {
+                $itemsToRequest[] = $selectedItem;
+            } else {
+                foreach ($quotation->items as $qItem) {
+                    $stock = (float) ($qItem->product?->available_stock ?? 0);
+                    $needed = (float) $qItem->quantity * (float) ($qItem->conversion_factor ?: 1);
+                    if ($stock < $needed || $request->boolean('all_items')) {
+                        $itemsToRequest[] = $qItem;
+                    }
+                }
+                if (empty($itemsToRequest)) {
+                    $itemsToRequest = $quotation->items;
+                }
+            }
+
+            $totalEstimated = 0;
+            $prItemsData = [];
+
+            foreach ($itemsToRequest as $qItem) {
+                $product = $qItem->product;
+                $supplierId = $validated['supplier_id'] ?? $product?->suppliers()->first()?->id ?? Supplier::where('is_active', true)->first()?->id;
+
+                $unitCost = (isset($validated['estimated_unit_cost']) && $selectedItem && $selectedItem->id == $qItem->id)
+                    ? (float) $validated['estimated_unit_cost']
+                    : (float) ($product?->suppliers()->where('suppliers.id', $supplierId)->first()?->pivot->last_purchase_cost ?? $product?->average_cost ?? 0);
+
+                $reqQty = (isset($validated['quantity']) && $selectedItem && $selectedItem->id == $qItem->id)
+                    ? (float) $validated['quantity']
+                    : (float) $qItem->quantity;
+
+                $subtotal = $reqQty * $unitCost;
+                $totalEstimated += $subtotal;
+
+                $prItemsData[] = [
+                    'product_id' => $qItem->product_id,
+                    'supplier_id' => $supplierId,
+                    'unit_name' => $qItem->unit_name,
+                    'conversion_factor' => (float) ($qItem->conversion_factor ?: 1),
+                    'quantity' => $reqQty,
+                    'estimated_unit_cost' => $unitCost,
+                    'estimated_subtotal' => $subtotal,
+                    'original_quantity' => $reqQty,
+                    'original_unit_cost' => $unitCost,
+                    'original_supplier_id' => $supplierId,
+                    'remarks' => "For Quotation #{$quotation->quotation_number} - {$qItem->description}",
+                    'status' => 'pending',
+                ];
+            }
+
+            $pr = PurchaseRequest::create([
+                'pr_number' => $prNumber,
+                'quotation_id' => $quotation->id,
+                'request_date' => now()->toDateString(),
+                'needed_by_date' => $quotation->valid_until ? $quotation->valid_until->toDateString() : now()->addDays(3)->toDateString(),
+                'warehouse_id' => $warehouseId,
+                'status' => 'submitted',
+                'total_estimated_amount' => $totalEstimated,
+                'purpose' => "Stock replenishment for Quotation #{$quotation->quotation_number} (" . ($quotation->customer_display_name ?: 'Customer') . ")",
+                'remarks' => "Automatically generated from approved Quotation #{$quotation->quotation_number}",
+                'requested_by' => auth()->id(),
+            ]);
+
+            foreach ($prItemsData as $pData) {
+                $pr->items()->create($pData);
+            }
+
+            AuditLog::log('pr_generated_from_quotation', PurchaseRequest::class, $pr->id, null, [
+                'pr_number' => $prNumber,
+                'quotation_number' => $quotation->quotation_number,
+                'total_amount' => $totalEstimated,
+            ], "Generated PR #{$prNumber} from Quotation #{$quotation->quotation_number}");
+
+            return $pr;
+        });
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Purchase Request #{$pr->pr_number} successfully generated from Quotation #{$quotation->quotation_number}!",
+                'pr' => $pr->load(['items.product', 'items.supplier', 'warehouse']),
+                'pr_url' => auth()->user()->isAdmin() ? route('admin.purchase-requests.index') : route('staff.purchase-requests.index'),
+            ]);
+        }
+
+        return back()->with('success', "Purchase Request #{$pr->pr_number} generated successfully!");
     }
 
     /**

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Log in to Bagsakan POS | Worthy Acosta</title>
+    <title>Log in to Bagsakan POS | MW PRIME VENTURES INC.</title>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -303,8 +303,8 @@
         <!-- Left Showcase Side -->
         <div class="showcase-column">
             <div class="showcase-top-logo">
-                <img src="{{ asset('assets/images/logo.png') }}" alt="Worthy Acosta Logo">
-                <span>Worthy Acosta Trading</span>
+                <img src="{{ asset('assets/images/logo.png') }}" alt="MW PRIME VENTURES Logo">
+                <span>MW PRIME VENTURES INC.</span>
             </div>
 
             <div class="showcase-center-content">
@@ -328,8 +328,8 @@
         <div class="form-column">
             <div class="form-wrapper">
                 <div class="form-brand-header">
-                    <img src="{{ asset('assets/images/logo.png') }}" alt="Worthy Acosta Logo" class="form-logo-img">
-                    <div class="form-brand-kicker">Bagsakan Kalidad Food Products Trading</div>
+                    <img src="{{ asset('assets/images/logo.png') }}" alt="MW PRIME VENTURES Logo" class="form-logo-img">
+                    <div class="form-brand-kicker">MW PRIME VENTURES INC.</div>
                     <h2 class="form-main-title">Log into Bagsakan POS</h2>
                 </div>
 

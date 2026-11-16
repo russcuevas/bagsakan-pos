@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
     {
         // 1. Seed Users for each role
         $admin = User::create([
-            'name' => 'Worthy Acosta (Admin)',
+            'name' => 'System Admin',
             'username' => 'admin',
             'email' => 'admin@bagsakan.com',
             'role' => 'admin',

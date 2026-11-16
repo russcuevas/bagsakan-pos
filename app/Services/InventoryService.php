@@ -25,9 +25,10 @@ class InventoryService
         string $invoiceDrNumber,
         string $receiptDate,
         array $items,
-        ?int $userId = null
+        ?int $userId = null,
+        bool $isInvoicePaid = false
     ): void {
-        DB::transaction(function () use ($purchaseId, $supplierId, $warehouseId, $invoiceDrNumber, $receiptDate, $items, $userId) {
+        DB::transaction(function () use ($purchaseId, $supplierId, $warehouseId, $invoiceDrNumber, $receiptDate, $items, $userId, $isInvoicePaid) {
             $totalPurchaseAmount = 0;
             $supplierTotals = [];
 
@@ -36,6 +37,10 @@ class InventoryService
                 $itemSupplierId = $item['supplier_id'] ?? $supplierId;
                 $conversionFactor = (float) ($item['conversion_factor'] ?? 1);
                 $receivedQty = (float) $item['quantity_received']; // in purchase unit
+                $damagedQty = (float) ($item['quantity_damaged'] ?? 0);
+                $rejectedQty = (float) ($item['quantity_rejected'] ?? 0);
+                $missingQty = (float) ($item['quantity_missing'] ?? 0);
+                $damageNotes = $item['damage_notes'] ?? null;
                 $baseQty = $receivedQty * $conversionFactor;
                 $unitCost = (float) $item['unit_cost']; // per purchase unit
                 $baseCost = $conversionFactor > 0 ? ($unitCost / $conversionFactor) : $unitCost;
@@ -64,7 +69,7 @@ class InventoryService
                 // Generate Unique Batch Code
                 $batchCode = 'BATCH-' . date('Ymd', strtotime($receiptDate)) . '-' . strtoupper(substr(uniqid(), -5));
 
-                // Create Receiving Batch (Preserves exact supplier and buying cost history)
+                // Create Receiving Batch (Preserves exact supplier, buying cost history, and discrepancy logs)
                 $batch = ReceivingBatch::create([
                     'batch_code' => $batchCode,
                     'purchase_id' => $purchaseId,
@@ -76,6 +81,11 @@ class InventoryService
                     'invoice_dr_number' => $invoiceDrNumber,
                     'initial_quantity' => $baseQty,
                     'current_quantity' => $baseQty,
+                    'quantity_damaged' => $damagedQty * $conversionFactor,
+                    'quantity_rejected' => $rejectedQty * $conversionFactor,
+                    'quantity_missing' => $missingQty * $conversionFactor,
+                    'damage_notes' => $damageNotes,
+                    'is_invoice_paid' => $isInvoicePaid,
                     'unit_cost' => $baseCost,
                     'status' => 'active',
                 ]);
@@ -93,7 +103,7 @@ class InventoryService
                     'unit_price' => null,
                     'stock_before' => $currentStock,
                     'stock_after' => $newTotalStock,
-                    'notes' => "Received {$receivedQty} {$item['unit_name']} (DR/Inv: {$invoiceDrNumber})",
+                    'notes' => "Received {$receivedQty} {$item['unit_name']} (DR/Inv: {$invoiceDrNumber})" . ($damagedQty > 0 ? " [Damaged: {$damagedQty}]" : '') . ($rejectedQty > 0 ? " [Rejected: {$rejectedQty}]" : ''),
                     'created_by' => $userId ?? auth()->id(),
                 ]);
 
@@ -107,11 +117,13 @@ class InventoryService
                 }
             }
 
-            // Update Supplier Balances per supplier
-            foreach ($supplierTotals as $supId => $amount) {
-                $supplier = Supplier::find($supId);
-                if ($supplier && $amount > 0) {
-                    $supplier->increment('outstanding_balance', $amount);
+            // Update Supplier Balances per supplier (only if invoice is UNPAID / Credit terms)
+            if (!$isInvoicePaid) {
+                foreach ($supplierTotals as $supId => $amount) {
+                    $supplier = Supplier::find($supId);
+                    if ($supplier && $amount > 0) {
+                        $supplier->increment('outstanding_balance', $amount);
+                    }
                 }
             }
         });
