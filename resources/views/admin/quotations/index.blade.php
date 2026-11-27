@@ -269,8 +269,14 @@
 
                                         <!-- Print Actions -->
                                         <a href="{{ route('quotations.print', ['quotation' => $qtn->id, 'with_price' => 1]) }}"
-                                            target="_blank" class="btn btn-sm btn-outline" title="Print With Price">
-                                            <i class="bi bi-printer text-success"></i>
+                                            target="_blank" class="btn btn-sm btn-outline" title="Print With Price"
+                                            style="padding: 4px 8px;">
+                                            <i class="bi bi-printer text-success"></i> Price
+                                        </a>
+                                        <a href="{{ route('quotations.print', ['quotation' => $qtn->id, 'no_price' => 1]) }}"
+                                            target="_blank" class="btn btn-sm btn-outline" title="Print Without Price"
+                                            style="padding: 4px 8px;">
+                                            <i class="bi bi-printer text-muted"></i> No Price
                                         </a>
 
                                         <!-- Status Change dropdown for further options if not converted -->

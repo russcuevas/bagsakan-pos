@@ -22,13 +22,6 @@ class QuotationController extends Controller
     public function __construct(InventoryService $inventoryService)
     {
         $this->inventoryService = $inventoryService;
-        $this->middleware(function ($request, $next) {
-            $user = auth()->user();
-            if (!$user || (!$user->isAdmin() && !$user->isPurchasing())) {
-                abort(403, 'Unauthorized. Draft and approved quotations are strictly accessible only to Purchasing and Admin.');
-            }
-            return $next($request);
-        });
     }
 
     /**

@@ -347,7 +347,7 @@
             @endif
         </div>
         <div style="display: flex; gap: 8px;">
-            <a href="{{ route(auth()->check() && auth()->user()->isAdmin() ? 'admin.quotations.index' : (auth()->check() && auth()->user()->isPurchasing() ? 'staff.quotations.index' : 'cashier.quotations.index')) }}" class="btn">
+            <a href="{{ auth()->check() && auth()->user()->isAdmin() ? route('admin.quotations.index') : route('staff.quotations.index') }}" class="btn">
                 &larr; Back to Order List
             </a>
             <button onclick="window.print()" class="btn btn-primary">
